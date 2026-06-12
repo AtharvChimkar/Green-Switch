@@ -1,0 +1,1174 @@
+window.addEventListener("message", (event) => {
+  // Only accept messages from your own domain
+  if (event.origin !== "https://www.greenswitch.earth") return;
+
+  const { type, email } = event.data;
+
+  if (type === "USER_REGISTERED" && email) {
+    console.log("📩 Message received in content script:", email);
+
+    // Forward to background script
+    chrome.runtime.sendMessage({ type: "USER_REGISTERED", email: email }, (response) => {
+      if (chrome.runtime.lastError) {
+        console.error("❌ Failed to send message to extension:", chrome.runtime.lastError.message);
+      } else {
+        console.log("✅ Email sent to background script:", email);
+      }
+    });
+  }
+});
+
+
+
+console.log("🔍 Content script loaded");
+chrome.storage.local.get("userEmail", (result) => {
+  if (!result.userEmail) {
+    console.log("⛔ No email found. Will show sign-in popup when needed.");
+    // Don't redirect immediately - let user browse normally
+  } else {
+    console.log("✅ Email already stored:", result.userEmail);
+  }
+});
+
+
+
+
+
+
+// 1) Detect product after DOM load
+document.addEventListener("DOMContentLoaded", detectProductSearch);
+
+// 2) If your site changes URL without a page reload, re-check
+let currentURL = location.href;
+setInterval(() => {
+  if (location.href !== currentURL) {
+    currentURL = location.href;
+    console.log("🔁 URL changed:", currentURL);
+    detectProductSearch();
+  }
+}, 1000);
+
+function detectProductSearch() {
+  let url = window.location.href;
+  let productName = "";
+
+  
+
+  // Universal Amazon detection
+if (url.includes("amazon.")) {
+  let titleElement = document.getElementById("productTitle");
+  if (titleElement) productName = titleElement.textContent.trim();
+    if (!productName) {
+      let searchBox = document.getElementById("twotabsearchtextbox");
+      if (searchBox) {
+        productName = searchBox.value.trim();
+    }
+  }
+}
+	
+  
+
+  // Flipkart detection
+  if (url.includes("flipkart.com")) {
+    let titleElement = document.querySelector(".VU-ZEz");
+    if (titleElement) productName = titleElement.textContent.trim();
+      if (!productName) {
+      let searchBox = document.querySelector("input.zDPmFV");
+      if (searchBox) {
+        productName = searchBox.value.trim();
+    }
+  }
+  }
+
+  if (productName) {
+    console.log("🔎 Detected Product:", productName);
+
+    // Clean product name
+    const cleanedName = productName
+      .replace(/\(.*?\)/g, "")   // remove (512GB)
+      .replace(/-\s.*$/, "")     // remove after dash
+      .replace(/\s+/g, " ")
+      .trim();
+
+    console.log("🧼 Cleaned Product Name:", cleanedName);
+    fetchSecondHandProducts(cleanedName);
+  }
+}
+
+// Function to show sign-in popup
+function showSignInPopup() {
+  // Check if popup already exists
+  if (document.getElementById("greenswitch-signin-popup")) {
+    return;
+  }
+
+  // Custom font link (consistent with your existing code)
+  const fontLink = document.createElement("link");
+  fontLink.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap";
+  fontLink.rel = "stylesheet";
+  document.head.appendChild(fontLink);
+
+  const popup = document.createElement("div");
+  popup.id = "greenswitch-signin-popup";
+  popup.style.position = "fixed";
+  popup.style.top = "10px";
+  popup.style.right = "10px";
+  popup.style.width = "320px";
+  popup.style.backgroundColor = "white";
+  popup.style.border = "1px solid #ccc";
+  popup.style.padding = "0";
+  popup.style.zIndex = "10000";
+  popup.style.boxShadow = "2px 2px 10px rgba(0,0,0,0.2)";
+  popup.style.fontFamily = "'Inter', sans-serif";
+  popup.style.fontSize = "14px";
+  popup.style.borderRadius = "16px";
+
+  // Header (consistent with your existing header styling)
+  const header = document.createElement("div");
+  header.style.backgroundColor = "#f5f5f5";
+  header.style.padding = "8px 12px";
+  header.style.display = "flex";
+  header.style.justifyContent = "space-between";
+  header.style.alignItems = "center";
+  header.style.borderBottom = "1px solid #ccc";
+  header.style.borderTopLeftRadius = "16px";
+  header.style.borderTopRightRadius = "16px";
+
+  // Title
+  const titleSpan = document.createElement("span");
+  titleSpan.innerHTML = '<img src="https://raw.githubusercontent.com/GreenSwitch2025/Images/refs/heads/main/logo.avif" style="width: 20px; height: 20px; vertical-align: middle; margin-right: 6px;"><strong>GreenSwitch</strong>';
+  titleSpan.style.fontSize = "15px";
+  header.appendChild(titleSpan);
+
+  // Close button (consistent with your existing close button)
+  const closeBtn = document.createElement("button");
+  closeBtn.textContent = "❌";
+  closeBtn.title = "Close";
+  closeBtn.style.border = "none";
+  closeBtn.style.background = "transparent";
+  closeBtn.style.cursor = "pointer";
+  closeBtn.style.fontSize = "14px";
+  closeBtn.style.padding = "2px";
+  closeBtn.style.lineHeight = "1";
+  closeBtn.style.display = "flex";
+  closeBtn.style.alignItems = "center";
+  closeBtn.style.justifyContent = "center";
+
+  header.appendChild(closeBtn);
+  popup.appendChild(header);
+
+  // Content area (consistent with your existing content styling)
+  const contentArea = document.createElement("div");
+  contentArea.style.padding = "16px";
+
+  // Main content
+  const content = document.createElement("div");
+  content.innerHTML = `
+    <div style="text-align:center; margin-bottom:20px;">
+      <svg width="80" height="80" viewBox="0 0 80 80" style="margin:0 auto 15px auto;">
+        <circle cx="40" cy="40" r="38" fill="#f0f8f1" stroke="#4CAF50" stroke-width="2"/>
+        <text x="40" y="48" font-size="40" text-anchor="middle" fill="#4CAF50">♻️</text>
+      </svg>
+      <h3 style="margin:0 0 8px 0; color:#333; font-size:18px;">Sign in to get started</h3>
+      <p style="color:#666; margin:0; font-size:13px; line-height:1.4;">
+        Discover sustainable alternatives to the products you're browsing and make eco-friendly choices effortlessly.
+      </p>
+    </div>
+  `;
+
+  // Buttons section (consistent with your existing button styling)
+  const buttonSection = document.createElement("div");
+  buttonSection.style.display = "flex";
+  buttonSection.style.gap = "8px";
+  buttonSection.style.marginTop = "16px";
+
+  const signupBtn = document.createElement("button");
+  signupBtn.textContent = "🚀 Sign Up";
+  signupBtn.style.backgroundColor = "#4CAF50";
+  signupBtn.style.color = "white";
+  signupBtn.style.border = "none";
+  signupBtn.style.borderRadius = "8px";
+  signupBtn.style.padding = "10px 16px";
+  signupBtn.style.cursor = "pointer";
+  signupBtn.style.fontWeight = "600";
+  signupBtn.style.fontSize = "13px";
+  signupBtn.style.flex = "1";
+  signupBtn.style.boxShadow = "0 2px 5px rgba(0,0,0,0.1)";
+  signupBtn.style.transition = "all 0.2s ease";
+
+  const laterBtn = document.createElement("button");
+  laterBtn.textContent = "Maybe Later";
+  laterBtn.style.backgroundColor = "#f5f5f5";
+  laterBtn.style.color = "#666";
+  laterBtn.style.border = "1px solid #ddd";
+  laterBtn.style.borderRadius = "8px";
+  laterBtn.style.padding = "10px 16px";
+  laterBtn.style.cursor = "pointer";
+  laterBtn.style.fontWeight = "600";
+  laterBtn.style.fontSize = "13px";
+  laterBtn.style.flex = "1";
+  laterBtn.style.transition = "all 0.2s ease";
+
+  // Hover effects (consistent with your existing hover effects)
+  signupBtn.addEventListener("mouseenter", () => {
+    signupBtn.style.backgroundColor = "#3d9140";
+    signupBtn.style.transform = "translateY(-1px)";
+    signupBtn.style.boxShadow = "0 4px 8px rgba(0,0,0,0.12)";
+  });
+
+  signupBtn.addEventListener("mouseleave", () => {
+    signupBtn.style.backgroundColor = "#4CAF50";
+    signupBtn.style.transform = "translateY(0)";
+    signupBtn.style.boxShadow = "0 2px 5px rgba(0,0,0,0.1)";
+  });
+
+  laterBtn.addEventListener("mouseenter", () => {
+    laterBtn.style.backgroundColor = "#e0e0e0";
+  });
+
+  laterBtn.addEventListener("mouseleave", () => {
+    laterBtn.style.backgroundColor = "#f5f5f5";
+  });
+
+  buttonSection.appendChild(signupBtn);
+  buttonSection.appendChild(laterBtn);
+
+  contentArea.appendChild(content);
+  contentArea.appendChild(buttonSection);
+  popup.appendChild(contentArea);
+
+  // Function to create/show floating button when popup is closed without signup
+  function createFloatingButton() {
+    // Remove existing floating button if it exists
+    const existingFloatingBtn = document.getElementById("floating-eco-btn");
+    if (existingFloatingBtn) {
+      existingFloatingBtn.remove();
+    }
+
+    // Create new floating button
+    const floatingBtn = document.createElement("button");
+    floatingBtn.id = "floating-eco-btn";
+    floatingBtn.textContent = "♻️ View Eco Picks";
+    floatingBtn.style.position = "fixed";
+    floatingBtn.style.bottom = "20px";
+    floatingBtn.style.right = "20px";
+    floatingBtn.style.zIndex = "10001";
+    floatingBtn.style.padding = "12px 18px";
+    floatingBtn.style.borderRadius = "50px";
+    floatingBtn.style.backgroundColor = "#4CAF50";
+    floatingBtn.style.color = "white";
+    floatingBtn.style.border = "none";
+    floatingBtn.style.boxShadow = "2px 2px 10px rgba(0,0,0,0.2)";
+    floatingBtn.style.cursor = "pointer";
+    floatingBtn.style.fontWeight = "600";
+    floatingBtn.style.fontSize = "14px";
+    floatingBtn.style.fontFamily = "'Inter', sans-serif";
+    floatingBtn.style.transition = "all 0.3s ease";
+    floatingBtn.style.display = "block";
+
+    // Hover effect for floating button
+    floatingBtn.addEventListener("mouseenter", () => {
+      floatingBtn.style.backgroundColor = "#3d9140";
+      floatingBtn.style.transform = "translateY(-2px)";
+      floatingBtn.style.boxShadow = "2px 4px 15px rgba(0,0,0,0.25)";
+    });
+
+    floatingBtn.addEventListener("mouseleave", () => {
+      floatingBtn.style.backgroundColor = "#4CAF50";
+      floatingBtn.style.transform = "translateY(0)";
+      floatingBtn.style.boxShadow = "2px 2px 10px rgba(0,0,0,0.2)";
+    });
+
+    // When floating button is clicked, show sign-in popup again
+    floatingBtn.addEventListener("click", () => {
+      floatingBtn.remove();
+      showSignInPopup();
+    });
+
+    document.body.appendChild(floatingBtn);
+  }
+
+  // Event listeners
+  signupBtn.addEventListener("click", () => {
+    // Open onboarding page in new tab
+    window.open("https://www.greenswitch.earth/onboarding", "_blank");
+    popup.remove();
+    // Don't create floating button when user clicks signup
+  });
+
+  laterBtn.addEventListener("click", () => {
+    popup.remove();
+    // Create floating button when user clicks "Maybe Later"
+    createFloatingButton();
+  });
+
+  closeBtn.addEventListener("click", () => {
+    popup.remove();
+    // Create floating button when user clicks close (X)
+    createFloatingButton();
+  });
+
+  // Add to DOM
+  document.body.appendChild(popup);
+}
+
+function fetchSecondHandProducts(productName) {
+  console.log("🛒 Searching eco-friendly options for:", productName);
+  showLoadingSpinner();
+  
+  // Get user email from storage first
+  chrome.storage.local.get("userEmail", ({ userEmail }) => {
+  if (!userEmail) {
+    console.error("❌ User email not found");
+    hideLoadingSpinner();
+    showSignInPopup(); // Show popup instead of displayNoProductsFound()
+    return;
+  }
+
+    const payload = {
+      query: productName,
+      email: userEmail
+    };
+
+    console.log("🔍 Sending POST request to backend:", payload);
+
+    fetch("https://greenswitch.fly.dev/search", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(response => {
+      console.log("📡 Response status:", response.status);
+      return response.json();
+    })
+    .then(data => {
+      console.log("📡 Response data:", data);
+      hideLoadingSpinner();
+      if (data.error) {
+        console.error("❌ Error fetching products:", data.error);
+        displayNoProductsFound();
+        return;
+      }
+      console.log("✅ Received Eco-friendly Products:", data);
+      if (data.length === 0) {
+        displayNoProductsFound();
+      } else {
+        displayProducts(data);
+      }
+    })
+    .catch(error => {
+      hideLoadingSpinner();
+      console.error("❌ Failed to fetch products:", error);
+      displayNoProductsFound();
+    });
+  });
+}
+
+// Global array to store products for sorting
+let allProducts = [];
+// Current sort state: 'none', 'asc', 'desc'
+let currentSortState = 'none';
+
+const ecoFacts = [
+  {
+    title: "1. Recycling Saves Big Resources ♻️",
+    content: "Recycling one ton of paper saves 17 trees, 2,584 liters of oil, 26,498 liters of water, and 2.5 cubic meters of landfill space."
+  },
+  {
+    title: "2. Gold Extraction is Water-Intensive 💧",
+    content: "It takes nearly 500,000 liters of water to extract just 1 kilogram of gold."
+  },
+  {
+    title: "3. The Great Pacific Garbage Patch 🌊",
+    content: "This floating patch of garbage in the Pacific Ocean is twice the size of continental America and contains about 100 million tons of waste."
+  },
+  {
+    title: "4. Paper Recycling Limits 📄",
+    content: "Paper can be recycled up to six times before its fibers become too weak to hold together."
+  },
+  {
+    title: "5. Vegan Diets Reduce Emissions 🥗",
+    content: "Switching to a vegan diet can reduce agricultural emissions by up to 70%, significantly lowering carbon footprints."
+  },
+  {
+    title: "6. Mobile Phones Have Hidden Gold 📱",
+    content: "There's up to 30 times more gold in a ton of old mobile phones than in a ton of gold ore."
+  },
+  {
+    title: "7. Fungi Clean the Environment 🍄",
+    content: "Fungi play a vital role by digesting minerals from rocks, consuming fossil fuel spills, and even de-radiating contaminated areas."
+  },
+  {
+    title: "8. Energy Waste in Electricity Systems ⚡",
+    content: "More energy is wasted in the UK's electricity generation system than is consumed to heat all homes in the country."
+  },
+  {
+    title: "9. Styrofoam Pollution is Massive 🗑️",
+    content: "Americans throw away 25 trillion Styrofoam cups annually, which are non-biodegradable and harmful to ecosystems."
+  },
+  {
+    title: "10. Composting Prevents Methane Emissions 🌱",
+    content: "Organic matter decomposing in landfills produces methane—34 times more potent than CO₂—but composting converts it into stable soil carbon and high-quality fertilizer."
+  }
+];
+
+// Function to display "No Products Found" message with eco facts
+function displayNoProductsFound() {
+  // Get container if it exists, otherwise create new one
+  let container = document.getElementById("eco-product-container");
+  
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "eco-product-container";
+    container.style.position = "fixed";
+    container.style.top = "10px";
+    container.style.right = "10px";
+    container.style.width = "320px";
+    container.style.maxHeight = "calc(100vh - 20px)";
+    container.style.backgroundColor = "white";
+    container.style.border = "1px solid #ccc";
+    container.style.padding = "0";
+    container.style.zIndex = "10000";
+    container.style.boxShadow = "2px 2px 10px rgba(0,0,0,0.2)";
+    container.style.fontFamily = "'Inter', sans-serif";
+    container.style.fontSize = "14px";
+    container.style.borderRadius = "16px";
+    container.style.resize = "both";
+    container.style.overflow = "auto";
+  
+    // Custom font link
+    const fontLink = document.createElement("link");
+    fontLink.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap";
+    fontLink.rel = "stylesheet";
+    document.head.appendChild(fontLink);
+  
+    // ───────── Header ─────────
+    const header = document.createElement("div");
+    header.style.cursor = "move";
+    header.style.backgroundColor = "#f5f5f5";
+    header.style.padding = "8px 12px";
+    header.style.display = "flex";
+    header.style.justifyContent = "space-between";
+    header.style.alignItems = "center";
+    header.style.borderBottom = "1px solid #ccc";
+    header.style.borderTopLeftRadius = "16px";
+    header.style.borderTopRightRadius = "16px";
+  
+    // Title
+    const titleSpan = document.createElement("span");
+    titleSpan.innerHTML = '<img src="https://raw.githubusercontent.com/GreenSwitch2025/Images/refs/heads/main/logo.avif" style="width: 20px; height: 20px; vertical-align: middle; margin-right: 6px;"><strong>Eco-Friendly Picks</strong>';
+    titleSpan.style.fontSize = "15px";
+    header.appendChild(titleSpan);
+  
+    // Buttons
+    const btnGroup = document.createElement("div");
+    btnGroup.style.display = "flex";
+    btnGroup.style.alignItems = "center";
+    
+    const minimizeBtn = document.createElement("button");
+    minimizeBtn.textContent = "➖";
+    minimizeBtn.title = "Minimize";
+    minimizeBtn.style.marginRight = "10px";
+  
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "❌";
+    closeBtn.title = "Close";
+  
+    [minimizeBtn, closeBtn].forEach(btn => {
+      btn.style.border = "none";
+      btn.style.background = "transparent";
+      btn.style.cursor = "pointer";
+      btn.style.fontSize = "14px";
+      btn.style.padding = "2px";
+      btn.style.lineHeight = "1";
+      btn.style.display = "flex";
+      btn.style.alignItems = "center";
+      btn.style.justifyContent = "center";
+    });
+  
+    btnGroup.appendChild(minimizeBtn);
+    btnGroup.appendChild(closeBtn);
+    header.appendChild(btnGroup);
+    container.appendChild(header);
+    
+    // Floating reopen button
+    let floatingBtn = document.getElementById("floating-eco-btn");
+    if (!floatingBtn) {
+      floatingBtn = document.createElement("button");
+      floatingBtn.id = "floating-eco-btn";
+      floatingBtn.textContent = "♻️ View Eco Picks";
+      floatingBtn.style.position = "fixed";
+      floatingBtn.style.bottom = "20px";
+      floatingBtn.style.right = "20px";
+      floatingBtn.style.zIndex = "10001";
+      floatingBtn.style.padding = "10px 16px";
+      floatingBtn.style.borderRadius = "50px";
+      floatingBtn.style.backgroundColor = "#4CAF50";
+      floatingBtn.style.color = "white";
+      floatingBtn.style.border = "none";
+      floatingBtn.style.boxShadow = "2px 2px 10px rgba(0,0,0,0.2)";
+      floatingBtn.style.cursor = "pointer";
+      floatingBtn.style.display = "none";
+      document.body.appendChild(floatingBtn);
+    }
+
+    // Close => hide container, show floating
+    closeBtn.addEventListener("click", () => {
+      container.style.display = "none";
+      floatingBtn.style.display = "block";
+    });
+  
+    // Floating => show container
+    floatingBtn.addEventListener("click", () => {
+      container.style.display = "block";
+      floatingBtn.style.display = "none";
+    });
+  
+    // Minimize => toggle content area
+    let isMinimized = false;
+    let contentArea;
+    minimizeBtn.addEventListener("click", () => {
+      isMinimized = !isMinimized;
+      contentArea = document.querySelector("#eco-product-container > div:not(:first-child)");
+      if (contentArea) {
+        contentArea.style.display = isMinimized ? "none" : "block";
+      }
+      minimizeBtn.textContent = isMinimized ? "➕" : "➖";
+      minimizeBtn.title = isMinimized ? "Expand" : "Minimize";
+    });
+  
+    // Draggable logic
+    let isDragging = false;
+    let offsetX, offsetY;
+    header.addEventListener("mousedown", (e) => {
+      isDragging = true;
+      offsetX = e.clientX - container.getBoundingClientRect().left;
+      offsetY = e.clientY - container.getBoundingClientRect().top;
+      container.style.transition = "none";
+      document.body.style.userSelect = "none";
+    });
+    document.addEventListener("mousemove", (e) => {
+      if (isDragging) {
+        container.style.left = `${e.clientX - offsetX}px`;
+        container.style.top = `${e.clientY - offsetY}px`;
+        container.style.right = "auto"; 
+      }
+    });
+    document.addEventListener("mouseup", () => {
+      isDragging = false;
+      document.body.style.userSelect = "auto";
+    });
+  }
+
+  // Clear any existing content
+  while (container.children.length > 1) {
+    container.removeChild(container.lastChild);
+  }
+
+  // Create content area
+  const contentArea = document.createElement("div");
+  contentArea.style.padding = "16px";
+  
+  // No products found message
+  const noProductsMsg = document.createElement("div");
+  noProductsMsg.innerHTML = `
+    <div style="text-align:center; margin-bottom:20px;">
+      <svg width="80" height="80" viewBox="0 0 80 80" style="margin:0 auto 15px auto;">
+        <circle cx="40" cy="40" r="38" fill="#f0f8f1" stroke="#4CAF50" stroke-width="2"/>
+        <text x="40" y="48" font-size="40" text-anchor="middle" fill="#4CAF50">🔍</text>
+      </svg>
+      <h3 style="margin:0 0 8px 0; color:#333; font-size:18px;">No Products Found</h3>
+      <p style="color:#666; margin:0;">We couldn't find any second-hand options for this product.</p>
+    </div>
+  `;
+  contentArea.appendChild(noProductsMsg);
+
+  // Get 2 random eco facts
+  const shuffledFacts = [...ecoFacts].sort(() => 0.5 - Math.random());
+  const selectedFacts = shuffledFacts.slice(0, 2);
+  
+  // Create eco facts section
+  const factsSection = document.createElement("div");
+  factsSection.style.backgroundColor = "#f0f8f1";
+  factsSection.style.borderRadius = "12px";
+  factsSection.style.padding = "16px";
+  factsSection.style.marginTop = "10px";
+  
+  const factHeading = document.createElement("h3");
+  factHeading.textContent = "Did You Know? 🌱";
+  factHeading.style.margin = "0 0 12px 0";
+  factHeading.style.color = "#2e7d32";
+  factHeading.style.fontSize = "16px";
+  factHeading.style.textAlign = "center";
+  factsSection.appendChild(factHeading);
+
+  // Add facts
+  selectedFacts.forEach((fact, index) => {
+    const factCard = document.createElement("div");
+    factCard.style.backgroundColor = "white";
+    factCard.style.borderRadius = "8px";
+    factCard.style.padding = "14px";
+    factCard.style.marginBottom = index === 0 ? "12px" : "0";
+    factCard.style.boxShadow = "0 2px 5px rgba(0,0,0,0.05)";
+    factCard.style.border = "1px solid #e0e0e0";
+    
+    const factTitle = document.createElement("h4");
+    factTitle.innerHTML = fact.title;
+    factTitle.style.margin = "0 0 8px 0";
+    factTitle.style.color = "#1b5e20";
+    factTitle.style.fontSize = "15px";
+    
+    const factContent = document.createElement("p");
+    factContent.textContent = fact.content;
+    factContent.style.margin = "0";
+    factContent.style.fontSize = "13px";
+    factContent.style.lineHeight = "1.5";
+    factContent.style.color = "#444";
+    
+    factCard.appendChild(factTitle);
+    factCard.appendChild(factContent);
+    factsSection.appendChild(factCard);
+  });
+  
+  contentArea.appendChild(factsSection);
+
+  // Add action button
+  const actionSection = document.createElement("div");
+  actionSection.style.textAlign = "center";
+  actionSection.style.marginTop = "16px";
+  
+  const refreshButton = document.createElement("button");
+  refreshButton.textContent = "🔄 Try Another Search";
+  refreshButton.style.backgroundColor = "#4CAF50";
+  refreshButton.style.color = "white";
+  refreshButton.style.border = "none";
+  refreshButton.style.borderRadius = "20px";
+  refreshButton.style.padding = "10px 20px";
+  refreshButton.style.cursor = "pointer";
+  refreshButton.style.fontWeight = "600";
+  refreshButton.style.boxShadow = "0 2px 5px rgba(0,0,0,0.1)";
+  refreshButton.style.transition = "all 0.2s ease";
+  
+  refreshButton.addEventListener("mouseenter", () => {
+    refreshButton.style.backgroundColor = "#3d9140";
+    refreshButton.style.transform = "translateY(-1px)";
+    refreshButton.style.boxShadow = "0 4px 8px rgba(0,0,0,0.12)";
+  });
+  
+  refreshButton.addEventListener("mouseleave", () => {
+    refreshButton.style.backgroundColor = "#4CAF50";
+    refreshButton.style.transform = "translateY(0)";
+    refreshButton.style.boxShadow = "0 2px 5px rgba(0,0,0,0.1)";
+  });
+  
+  refreshButton.addEventListener("click", detectProductSearch);
+  
+  actionSection.appendChild(refreshButton);
+  contentArea.appendChild(actionSection);
+  
+  container.appendChild(contentArea);
+  
+  // Add to DOM if not already there
+  const existingContainer = document.getElementById("eco-product-container");
+  if (existingContainer) {
+    existingContainer.replaceWith(container);
+  } else {
+    document.body.appendChild(container);
+  }
+}
+
+
+function displayProducts(products) {
+    // Store products globally for sorting
+    allProducts = [...products];
+    
+    // ───────── Container Panel ─────────
+    const container = document.createElement("div");
+    container.id = "eco-product-container";
+    container.style.position = "fixed";
+    container.style.top = "10px";
+    container.style.right = "10px";
+    container.style.width = "320px";
+    container.style.maxHeight = "calc(100vh - 20px)";
+    container.style.backgroundColor = "white";
+    container.style.border = "1px solid #ccc";
+    container.style.padding = "0";
+    container.style.zIndex = "10000";
+    container.style.boxShadow = "2px 2px 10px rgba(0,0,0,0.2)";
+    container.style.fontFamily = "'Inter', sans-serif";
+    container.style.fontSize = "14px";
+    container.style.borderRadius = "16px";
+    container.style.resize = "both";
+    container.style.overflow = "auto";
+  
+    // Custom font link
+    const fontLink = document.createElement("link");
+    fontLink.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap";
+    fontLink.rel = "stylesheet";
+    document.head.appendChild(fontLink);
+  
+    // ───────── Header ─────────
+    const header = document.createElement("div");
+    header.style.cursor = "move";
+    header.style.backgroundColor = "#f5f5f5";
+    header.style.padding = "8px 12px"; // Reduced padding
+    header.style.display = "flex";
+    header.style.justifyContent = "space-between";
+    header.style.alignItems = "center";
+    header.style.borderBottom = "1px solid #ccc";
+    header.style.borderTopLeftRadius = "16px";
+    header.style.borderTopRightRadius = "16px";
+  
+    // Title (only "Eco-Friendly Picks")
+    const titleSpan = document.createElement("span");
+    titleSpan.innerHTML = '<img src="https://raw.githubusercontent.com/GreenSwitch2025/Images/refs/heads/main/logo.avif" style="width: 20px; height: 20px; vertical-align: middle; margin-right: 6px;"><strong>GreenSwitch Picks</strong>';
+    titleSpan.style.fontSize = "15px"; // Slightly smaller font
+    header.appendChild(titleSpan);
+  
+    // Buttons
+    const btnGroup = document.createElement("div");
+    btnGroup.style.display = "flex";
+    btnGroup.style.alignItems = "center";
+    
+    // Sort Button with icon
+    const sortBtn = document.createElement("button");
+    sortBtn.innerHTML = "⬆️⬇️";
+    sortBtn.title = "Sort by price";
+    sortBtn.style.marginRight = "10px";
+    sortBtn.id = "eco-sort-btn";
+    
+    const minimizeBtn = document.createElement("button");
+    minimizeBtn.textContent = "➖";
+    minimizeBtn.title = "Minimize";
+    minimizeBtn.style.marginRight = "10px";
+  
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "❌";
+    closeBtn.title = "Close";
+  
+    [sortBtn, minimizeBtn, closeBtn].forEach(btn => {
+      btn.style.border = "none";
+      btn.style.background = "transparent";
+      btn.style.cursor = "pointer";
+      btn.style.fontSize = "14px"; // Slightly smaller icons
+      btn.style.padding = "2px"; // Reduce button padding
+      btn.style.lineHeight = "1";
+      btn.style.display = "flex";
+      btn.style.alignItems = "center";
+      btn.style.justifyContent = "center";
+    });
+  
+    btnGroup.appendChild(sortBtn);
+    btnGroup.appendChild(minimizeBtn);
+    btnGroup.appendChild(closeBtn);
+    header.appendChild(btnGroup);
+    container.appendChild(header);
+  
+    // ───────── Content ─────────
+    const contentArea = document.createElement("div");
+    contentArea.id = "product-list";
+    contentArea.style.padding = "10px";
+    
+    // Add sort info text
+    const sortInfoText = document.createElement("div");
+    sortInfoText.id = "sort-info-text";
+    sortInfoText.style.fontSize = "12px";
+    sortInfoText.style.color = "#666";
+    sortInfoText.style.margin = "0 0 10px 2px";
+    sortInfoText.textContent = "Click ⬆️⬇️ to sort by price";
+    contentArea.appendChild(sortInfoText);
+    
+    // Render products (initial without sorting)
+    renderProductList(contentArea, allProducts);
+    container.appendChild(contentArea);
+  
+    // Replace or append container
+    const existingContainer = document.getElementById("eco-product-container");
+    if (existingContainer) {
+      existingContainer.replaceWith(container);
+    } else {
+      document.body.appendChild(container);
+    }
+  
+    // Floating reopen button
+    let floatingBtn = document.getElementById("floating-eco-btn");
+    if (!floatingBtn) {
+      floatingBtn = document.createElement("button");
+      floatingBtn.id = "floating-eco-btn";
+      floatingBtn.textContent = "♻️ View Eco Picks";
+      floatingBtn.style.position = "fixed";
+      floatingBtn.style.bottom = "20px";
+      floatingBtn.style.right = "20px";
+      floatingBtn.style.zIndex = "10001";
+      floatingBtn.style.padding = "10px 16px";
+      floatingBtn.style.borderRadius = "50px";
+      floatingBtn.style.backgroundColor = "#4CAF50";
+      floatingBtn.style.color = "white";
+      floatingBtn.style.border = "none";
+      floatingBtn.style.boxShadow = "2px 2px 10px rgba(0,0,0,0.2)";
+      floatingBtn.style.cursor = "pointer";
+      floatingBtn.style.display = "none";
+      document.body.appendChild(floatingBtn);
+    }
+  
+    // Close => hide container, show floating
+    closeBtn.addEventListener("click", () => {
+      container.style.display = "none";
+      floatingBtn.style.display = "block";
+    });
+  
+    // Floating => show container
+    floatingBtn.addEventListener("click", () => {
+      container.style.display = "block";
+      floatingBtn.style.display = "none";
+    });
+  
+    // Minimize => toggle content area
+    let isMinimized = false;
+    minimizeBtn.addEventListener("click", () => {
+      isMinimized = !isMinimized;
+      contentArea.style.display = isMinimized ? "none" : "block";
+      minimizeBtn.textContent = isMinimized ? "➕" : "➖";
+      minimizeBtn.title = isMinimized ? "Expand" : "Minimize";
+    });
+    
+    // Sort button functionality
+    sortBtn.addEventListener("click", () => {
+      currentSortState = currentSortState === 'none' ? 'asc' : 
+                        currentSortState === 'asc' ? 'desc' : 'none';
+      
+      const sortInfoText = document.getElementById("sort-info-text");
+      
+      // Clear the existing product list
+      while (contentArea.children.length > 1) {
+        contentArea.removeChild(contentArea.lastChild);
+      }
+      
+      // Sort the products
+      let sortedProducts = [...allProducts];
+      
+      if (currentSortState === 'asc') {
+        sortBtn.innerHTML = "⬆️";
+        sortBtn.title = "Sorted: Low to High";
+        sortInfoText.textContent = "Sorted by price: Low to High";
+        
+        sortedProducts.sort((a, b) => {
+          const priceA = extractPrice(a.price);
+          const priceB = extractPrice(b.price);
+          return priceA - priceB;
+        });
+      } else if (currentSortState === 'desc') {
+        sortBtn.innerHTML = "⬇️";
+        sortBtn.title = "Sorted: High to Low";
+        sortInfoText.textContent = "Sorted by price: High to Low";
+        
+        sortedProducts.sort((a, b) => {
+          const priceA = extractPrice(a.price);
+          const priceB = extractPrice(b.price);
+          return priceB - priceA;
+        });
+      } else {
+        sortBtn.innerHTML = "⬆️⬇️";
+        sortBtn.title = "Sort by price";
+        sortInfoText.textContent = "Click ⬆️⬇️ to sort by price";
+      }
+      
+      // Render the sorted/unsorted products
+      renderProductList(contentArea, sortedProducts);
+    });
+  
+    // Draggable logic
+    let isDragging = false;
+    let offsetX, offsetY;
+    header.addEventListener("mousedown", (e) => {
+      isDragging = true;
+      offsetX = e.clientX - container.getBoundingClientRect().left;
+      offsetY = e.clientY - container.getBoundingClientRect().top;
+      container.style.transition = "none";
+      document.body.style.userSelect = "none";
+    });
+    document.addEventListener("mousemove", (e) => {
+      if (isDragging) {
+        container.style.left = `${e.clientX - offsetX}px`;
+        container.style.top = `${e.clientY - offsetY}px`;
+        container.style.right = "auto"; 
+      }
+    });
+    document.addEventListener("mouseup", () => {
+      isDragging = false;
+      document.body.style.userSelect = "auto";
+    });
+}
+
+// Helper function to extract numeric price from price string
+function extractPrice(priceString) {
+  // Remove currency symbols, commas, and other non-numeric characters except decimal points
+  const numericString = priceString.replace(/[^\d.]/g, '');
+  // Convert to number
+  return parseFloat(numericString) || 0;
+}
+
+// Function to render product list in the content area
+function renderProductList(contentArea, products) {
+  products.forEach(product => {
+    // Card
+    const productElement = document.createElement("div");
+    productElement.style.backgroundColor = "#fdfdfd";
+    productElement.style.border = "1px solid #ddd";
+    productElement.style.borderRadius = "12px";
+    productElement.style.padding = "12px";
+    productElement.style.boxShadow = "0 2px 8px rgba(0,0,0,0.08)";
+    productElement.style.marginBottom = "12px";
+    productElement.style.display = "flex";
+    productElement.style.alignItems = "center";
+    productElement.style.gap = "12px";
+    productElement.style.transition = "transform 0.2s ease, box-shadow 0.2s ease";
+
+    // Hover effect
+    productElement.addEventListener("mouseenter", () => {
+      productElement.style.transform = "translateY(-2px)";
+      productElement.style.boxShadow = "0 4px 12px rgba(0,0,0,0.1)";
+    });
+    productElement.addEventListener("mouseleave", () => {
+      productElement.style.transform = "translateY(0)";
+      productElement.style.boxShadow = "0 2px 8px rgba(0,0,0,0.08)";
+    });
+
+    // Image container
+    const imageContainer = document.createElement("div");
+    imageContainer.style.flex = "0 0 110px";  // Increase to 100px wide
+    imageContainer.style.height = "110px";    // Increase to 100px tall
+    imageContainer.style.border = "0.5px solid #eee";
+    imageContainer.style.borderRadius = "8px";
+    imageContainer.style.display = "flex";
+    imageContainer.style.justifyContent = "center";
+    imageContainer.style.alignItems = "center";
+    imageContainer.style.overflow = "hidden";
+    imageContainer.style.backgroundColor = "#f9f9f9";
+
+    if (product.image && product.image.trim() !== "") {
+      const img = document.createElement("img");
+      img.src = product.image;
+      img.alt = product.title;
+      img.style.maxWidth = "100%";
+      img.style.maxHeight = "100%";
+      img.style.objectFit = "contain";
+      imageContainer.appendChild(img);
+    } else {
+      const noImageText = document.createElement("span");
+      noImageText.textContent = "No Image";
+      noImageText.style.color = "#999";
+      noImageText.style.fontSize = "12px";
+      imageContainer.appendChild(noImageText);
+    }
+    productElement.appendChild(imageContainer);
+
+    // Text block
+    const textContainer = document.createElement("div");
+    textContainer.style.display = "flex";
+    textContainer.style.flexDirection = "column";
+    textContainer.style.flex = "1";
+
+    const titleElem = document.createElement("strong");
+    titleElem.textContent = product.title;
+    titleElem.style.marginBottom = "6px";
+    titleElem.style.fontSize = "15px";
+    titleElem.style.fontWeight = "600";
+
+    // Price in a different green
+    const priceElem = document.createElement("p");
+    priceElem.textContent = `Price: ${product.price}`;
+    priceElem.style.margin = "0 0 6px 0";
+    priceElem.style.fontSize = "16px";
+    priceElem.style.fontWeight = "600";
+    priceElem.style.color = "#1b5e20"; // darker/different green from the button
+
+    // "View" button
+    const linkElem = document.createElement("a");
+    linkElem.href = product.link;
+    linkElem.textContent = "View";
+    linkElem.target = "_blank";
+    linkElem.style.background = "#2e7d32";  // slightly lighter or darker
+    linkElem.style.color = "white";
+    linkElem.style.padding = "6px 10px";
+    linkElem.style.border = "none";
+    linkElem.style.fontWeight = "600";
+    linkElem.style.borderRadius = "4px";
+    linkElem.style.display = "inline-block";
+    linkElem.style.textDecoration = "none";
+    linkElem.style.fontSize = "14px";
+    linkElem.style.cursor = "pointer";
+
+    textContainer.appendChild(titleElem);
+    textContainer.appendChild(priceElem);
+    textContainer.appendChild(linkElem);
+
+    productElement.appendChild(textContainer);
+    contentArea.appendChild(productElement);
+  });
+}
+
+function showLoadingSpinner() {
+  if (document.getElementById("eco-loading-spinner")) return;
+
+  // List of eco-friendly facts
+  const facts = [
+    "🌱 Choosing eco-friendly options reduces your carbon footprint by 30–70%.",
+    "♻️ Reusing products extends their life and reduces landfill waste.",
+    "🌍 Every sustainable choice helps fight climate change.",
+    "🛋️ Buying pre-owned furniture saves raw materials and energy.",
+    "👕 Switching to second-hand fashion saves 2,000L of water per item.",
+    "📦 Circular economy = less waste, more impact.",
+    "🚯 80% of products end up in landfills — reuse to reduce!",
+    "🔄 One eco-friendly switch today shapes a cleaner tomorrow.",
+    "📱 A refurbished device saves carbon, money, and e-waste.",
+    "🍃 Green alternatives support ethical and sustainable practices."
+  ];
+  
+  let initialFactIndex = Math.floor(Math.random() * facts.length);
+  const overlay = document.createElement("div");
+  overlay.id = "eco-loading-spinner";
+  overlay.style.position = "fixed";
+  overlay.style.top = "10px";
+  overlay.style.right = "10px";
+  overlay.style.width = "320px";
+  overlay.style.backgroundColor = "#f0fff0";
+  overlay.style.border = "1px solid #ccc";
+  overlay.style.borderRadius = "10px";
+  overlay.style.boxShadow = "2px 2px 12px rgba(0,0,0,0.15)";
+  overlay.style.padding = "16px";
+  overlay.style.zIndex = "9999";
+  overlay.style.fontFamily = "Arial, sans-serif";
+
+  const header = document.createElement("div");
+  header.style.display = "flex";
+  header.style.justifyContent = "space-between";
+  header.style.alignItems = "center";
+  header.style.marginBottom = "12px";
+  
+  const title = document.createElement("div");
+  title.innerHTML = '<img src="https://raw.githubusercontent.com/GreenSwitch2025/Images/refs/heads/main/logo.avif" style="width: 20px; height: 20px; vertical-align: middle; margin-right: 6px;"> Eco-Friendly Picks';
+  title.style.fontSize = "16px";
+  title.style.fontWeight = "bold";
+  
+  header.appendChild(title);
+  overlay.appendChild(header);
+
+  const spinner = document.createElement("div");
+  spinner.style.border = "4px solid #f3f3f3";
+  spinner.style.borderTop = "4px solid #2e7d32";
+  spinner.style.borderRadius = "50%";
+  spinner.style.width = "28px";
+  spinner.style.height = "28px";
+  spinner.style.animation = "spin 1s linear infinite";
+  spinner.style.margin = "0 auto";
+  overlay.appendChild(spinner);
+
+  // Create fact container with fixed dimensions
+  const factContainer = document.createElement("div");
+  factContainer.id = "eco-fact-container";
+  factContainer.style.height = "60px"; // Fixed height
+  factContainer.style.display = "flex";
+  factContainer.style.alignItems = "center";
+  factContainer.style.justifyContent = "center";
+  factContainer.style.marginTop = "14px";
+  factContainer.style.overflow = "hidden";
+  factContainer.style.position = "relative";
+  
+  // Single fact element that we'll update the content of
+  const factElem = document.createElement("div");
+  factElem.id = "eco-fact";
+  factElem.innerHTML = `<strong>${facts[initialFactIndex]}</strong>`;
+  factElem.style.fontSize = "13px";
+  factElem.style.color = "#2e7d32";
+  factElem.style.textAlign = "center";
+  factElem.style.width = "100%";
+  factElem.style.position = "absolute";
+  factElem.style.top = "50%";
+  factElem.style.left = "50%";
+  factElem.style.transform = "translate(-50%, -50%)";
+  factElem.style.transition = "opacity 0.5s ease-in-out";
+  factElem.style.opacity = "1";
+  
+  factContainer.appendChild(factElem);
+  overlay.appendChild(factContainer);
+
+  // Add spinner animation styles
+  const styleTag = document.createElement("style");
+  styleTag.innerHTML = `
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  `;
+  document.head.appendChild(styleTag);
+  
+  document.body.appendChild(overlay);
+  
+  // Rotate through facts every 4 seconds with smooth transition
+  let currentFactIndex = (initialFactIndex + 1) % facts.length;
+  
+  // Function to update fact with smooth fade transition
+  function updateFact() {
+    const factElement = document.getElementById("eco-fact");
+    if (!factElement) return;
+    
+    // Fade out
+    factElement.style.opacity = "0";
+    
+    // After fade out completes, change content and fade in
+    setTimeout(() => {
+      if (factElement && document.getElementById("eco-loading-spinner")) {
+        factElement.innerHTML = `<strong>${facts[currentFactIndex]}</strong>`;
+        factElement.style.opacity = "1";
+        currentFactIndex = (currentFactIndex + 1) % facts.length;
+      }
+    }, 500); // Wait for fade out to complete
+  }
+  
+  // Start the fact rotation every 4 seconds (longer interval for better readability)
+  const factInterval = setInterval(updateFact, 4000);
+  
+  // Store the interval ID to clear it when hiding the spinner
+  overlay.dataset.factIntervalId = factInterval;
+}
+
+function hideLoadingSpinner() {
+  const overlay = document.getElementById("eco-loading-spinner");
+  if (overlay) {
+    // Clear the fact rotation interval
+    const intervalId = overlay.dataset.factIntervalId;
+    if (intervalId) {
+      clearInterval(parseInt(intervalId));
+    }
+    overlay.remove();
+  }
+}
+
+detectProductSearch();
+
+// Track clicks on links inside the extension container
+document.addEventListener("click", function (event) {
+    const link = event.target.closest("a");
+    if (
+        link &&
+        link.closest("#eco-product-container") && // only track links inside your floating UI
+        link.href &&
+        link.target === "_blank"
+    ) {
+        const data = {
+            clickedUrl: link.href,
+            linkText: link.textContent.trim(),
+            pageUrl: window.location.href,
+            timestamp: new Date().toISOString()
+        };
+
+        
+
+        // Send to background
+        chrome.runtime.sendMessage({ type: "URL_CLICKED", payload: data });
+    }
+});
+
